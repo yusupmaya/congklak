@@ -23,7 +23,7 @@
 *{box-sizing:border-box;min-width:0}
 html,body{height:100%}
 body{margin:0;background:radial-gradient(120% 80% at 50% 0%,var(--bg2),var(--bg) 70%);color:var(--ink);font:16px/1.5 Nunito,system-ui,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent;user-select:none}
-.app{max-width:520px;margin:0 auto;min-height:100dvh;display:flex;flex-direction:column;padding:10px 14px 16px;gap:10px}
+.app{max-width:520px;margin:0 auto;min-height:100dvh;display:flex;flex-direction:column;padding:10px 14px 84px;gap:10px}
 header{display:flex;align-items:center;justify-content:space-between;gap:8px}
 h1{font:800 26px/1.05 "Baloo 2",sans-serif;margin:0;letter-spacing:.2px}
 .icon{width:44px;height:44px;border-radius:12px;border:1px solid #ffffff22;background:#ffffff10;color:var(--ink);display:grid;place-items:center;cursor:pointer}
@@ -95,7 +95,7 @@ h1{font:800 26px/1.05 "Baloo 2",sans-serif;margin:0;letter-spacing:.2px}
 @keyframes fall{from{transform:translateY(-140%) scale(1.5) rotate(var(--r));opacity:0}}
 .hint{font-size:12px;color:var(--mut);text-align:center;min-height:1.4em;margin-top:-4px}
 html,body{overscroll-behavior:none;touch-action:manipulation}
-body.focus .app{position:fixed;top:0;left:0;right:0;min-height:0;max-width:none;z-index:4;background:radial-gradient(120% 80% at 50% 0%,var(--bg2),var(--bg) 70%);padding:max(8px,env(safe-area-inset-top)) 12px max(10px,env(safe-area-inset-bottom));gap:8px}
+body.focus .app{position:fixed;top:0;left:0;right:0;min-height:0;max-width:none;z-index:4;background:radial-gradient(120% 80% at 50% 0%,var(--bg2),var(--bg) 70%);padding:max(8px,env(safe-area-inset-top)) 12px max(76px,env(safe-area-inset-bottom));gap:8px}
 body.focus header,body.focus .turn,body.focus .labels,body.focus .hint,body.focus .bar{display:none}
 body.focus .stage{width:100%;height:100%}
 body.focus .stage{place-items:center;overflow:hidden}
@@ -189,7 +189,7 @@ const $=id=>document.getElementById(id);
 const store=(k,v)=>{try{if(v===undefined)return localStorage.getItem(k);localStorage.setItem(k,v)}catch(e){return null}};
 // index 0-6: lubang P1 (kolom kiri, bawah→atas), 7: lumbung P1 (atas), 8-14: lubang P2 (kolom kanan, atas→bawah), 15: lumbung P2 (bawah)
 const STORE=[7,15];
-let cfg={seeds:+(store('ck_seeds')||7),first:+(store('ck_first')||0),names:[store('ck_n1')||'Pemain 1',store('ck_n2')||'Pemain 2']};
+let cfg={seeds:+(store('ck_seeds')||7),first:+(store('ck_first')??2),names:[store('ck_n1')||'Pemain 1',store('ck_n2')||'Pemain 2']};
 const SPEEDS=[['Lambat',460],['Normal',300],['Cepat',170],['Kilat',0]];
 let sp=+(store('ck_speed')??1);if(!(sp>=0&&sp<4))sp=1;
 let b,cur,busy=false,hist=[],over=false;
@@ -241,7 +241,7 @@ function render(hit){
  $('tName').textContent=over?'Selesai':(RM&&cur===mySeat?'Giliranmu, ':'Giliran ')+N(cur);
  $('onl').textContent=RM?`Online · kode ${roomCode} · ${peerHere?'teman terhubung':'menunggu teman…'}`:'';
  $('bUndo').disabled=busy||!hist.length||!!RM;$('bSpeed').textContent=SPEEDS[sp][0];
- $('hint').textContent=busy&&!rush&&SPEEDS[sp][1]?'Ketuk papan untuk mempercepat':'';
+ $('hint').textContent=busy&&!rush&&SPEEDS[sp][1]&&H.classList.contains('on')?'Ketuk papan untuk mempercepat':'';
  newAt=-1;
 }
 function handTo(i,t){const el=cells[i];H.style.setProperty('--t',Math.round(t)+'ms');
@@ -252,10 +252,20 @@ const say=t=>$('msg').textContent=t;
 const wait=ms=>new Promise(r=>setTimeout(r,ms));
 const sideSum=p=>b.slice(p?8:0,p?15:7).reduce((a,x)=>a+x,0);
 
+let drawId=0;
 function newGame(silent){
- b=Array(16).fill(cfg.seeds);b[7]=b[15]=0;cur=cfg.first;hist=[];over=false;busy=false;
- $('sWin').classList.remove('on');say('Pilih lubang di kolom kamu');render();
- if(RM&&!silent)pub(-1,null,snap());
+ const id=++drawId,acak=!(cfg.first===0||cfg.first===1);
+ b=Array(16).fill(cfg.seeds);b[7]=b[15]=0;hist=[];over=false;busy=false;
+ cur=acak?(Math.random()<.5?0:1):cfg.first;
+ $('sWin').classList.remove('on');
+ if(!acak||silent){say('Pilih lubang di kolom kamu');render();if(RM&&!silent)pub(-1,null,snap());return}
+ // undian: giliran berkedip bergantian lalu berhenti di hasil acak
+ const final=cur,steps=11+final;let k=0;busy=true;say('Mengundi siapa yang jalan duluan…');
+ const tick=()=>{if(id!==drawId)return;
+  if(k<steps){cur=k%2;render();k++;setTimeout(tick,55+k*k*1.6);return}
+  cur=final;busy=false;say(`Hasil undian: ${N(final)} jalan duluan!`);render();
+  if(RM)pub(-1,null,snap())};
+ tick();
 }
 
 async function move(start,remote){
@@ -326,7 +336,7 @@ function seg(id,opts,key){$(id).innerHTML=opts.map(([v,t])=>`<button data-v="${v
  $(id).onclick=e=>{const x=e.target.closest('button');if(!x)return;tmp[key]=+x.dataset.v;seg(id,opts,key)}}
 function openSet(){tmp={seeds:cfg.seeds,first:cfg.first};$('n1').value=cfg.names[0];$('n2').value=cfg.names[1];
  seg('segSeed',[[4,'4'],[5,'5'],[6,'6'],[7,'7 (asli)']],'seeds');
- seg('segFirst',[[0,'Pemain 1'],[1,'Pemain 2']],'first');$('sSet').classList.add('on')}
+ seg('segFirst',[[2,'Acak'],[0,'Pemain 1'],[1,'Pemain 2']],'first');$('sSet').classList.add('on')}
 $('bSet').onclick=openSet;
 $('bSetClose').onclick=()=>$('sSet').classList.remove('on');
 $('bSetOk').onclick=()=>{
@@ -359,7 +369,7 @@ function fit(){
  let vh=Math.min(innerHeight,(window.visualViewport&&visualViewport.height)||innerHeight);
  let framed=false;try{framed=window.self!==window.top}catch(e){framed=true}
  if(framed&&screen.height)vh=Math.min(vh,screen.height-(focus?150:130));
- const ui=focus?40:300, cap=focus?Math.min(innerWidth*.26,110):Math.min(innerWidth*.19,74);
+ const ui=focus?110:370, cap=focus?Math.min(innerWidth*.26,110):Math.min(innerWidth*.19,74);
  const h=Math.max(30,Math.min(cap,(vh-ui-70)/10.75));
  board.style.setProperty('--h',h.toFixed(1)+'px');
  document.querySelector('.app').style.height=focus?Math.round(vh-10)+'px':'';
@@ -422,15 +432,22 @@ function makeLink(){
   leave(){try{conn&&conn.close()}catch(e){}conn=null;theirs=null;return Promise.resolve()}
  };
 }
-let PEER=null,retryT=0;
+let PEER=null,retryT=0,lastHost='';
 const roomId=c=>'congklak-nusantara-v1-'+c.toLowerCase();
-function linkLost(){if(!RM)return;$('onErr').textContent='Koneksi dengan teman terputus, mencoba lagi…';
+function linkLost(){if(!RM)return;clearTimeout(connT);$('onErr').textContent='Koneksi dengan teman terputus, mencoba lagi…';
  if(mySeat===1){clearTimeout(retryT);retryT=setTimeout(connectHost,2500)}}
+let tries=0,connT=0;
 function connectHost(){if(!RM||!PEER||PEER.destroyed)return;
  if(PEER.disconnected){try{PEER.reconnect()}catch(e){}}
- const c=PEER.connect(roomId(roomCode),{reliable:true});RM.attach(c,()=>$('onErr').textContent='')}
+ tries++;clearTimeout(connT);
+ const c=PEER.connect(roomId(roomCode),{reliable:true});
+ RM.attach(c,()=>{tries=0;clearTimeout(connT);$('onErr').textContent=''});
+ connT=setTimeout(()=>{if(RM&&RM.conn!==c){try{c.close()}catch(e){}
+  $('onErr').textContent=tries<3?`Belum tersambung, mencoba lagi (${tries+1}/3)…`:'Belum bisa tersambung. Pastikan HP pembuat ruang masih membuka halaman ini dengan kode yang sama. Kalau tetap gagal, coba pakai WiFi yang sama, karena sebagian jaringan memblokir sambungan langsung.';
+  if(tries<3)connectHost();else tries=0}},9000)}
 async function goOnline(code,seat){
  if(!window.Peer){$('onErr').textContent='Fitur online belum termuat. Pastikan HP tersambung internet, lalu muat ulang halaman.';return}
+ if(seat===1&&code===lastHost){$('onErr').textContent='Ini kode ruang yang tadi kamu buat di sini. Masukkan kode di HP atau tab lain, dan biarkan pembuat ruang tetap terbuka.';return}
  if(RM)await leaveOnline();
  $('onErr').textContent='Menghubungkan…';
  const link=makeLink();
@@ -445,7 +462,7 @@ async function goOnline(code,seat){
  });
  peer.on('disconnected',()=>{setTimeout(()=>{try{if(PEER===peer&&!peer.destroyed)peer.reconnect()}catch(e){}},2000)});
  peer.on('open',()=>{
-  RM=link;roomCode=code;mySeat=seat;seq=0;synced=seat===0;$('onErr').textContent=seat===0?'':'Menghubungkan ke ruang…';
+  RM=link;roomCode=code;mySeat=seat;tries=0;if(seat===0)lastHost=code;seq=0;synced=seat===0;$('onErr').textContent=seat===0?'':'Menghubungkan ke ruang…';
   unsub.push(RM.onPeers(peersChanged));
   if(seat===0){peer.on('connection',c=>RM.attach(c,()=>$('onErr').textContent=''));newGame()}
   else{seq=-1;RM.presence({ck:1,seat,nm:cfg.names[seat].slice(0,14),seq:-1});connectHost()}
@@ -453,7 +470,7 @@ async function goOnline(code,seat){
  });
  function cleanup(){try{peer.destroy()}catch(e){}if(PEER===peer)PEER=null;if(RM===link){RM=null;roomCode='';showOn();render()}}
 }
-async function leaveOnline(){clearTimeout(retryT);unsub.forEach(f=>{try{f()}catch(e){}});unsub=[];try{RM&&await RM.leave()}catch(e){}try{PEER&&PEER.destroy()}catch(e){}PEER=null;
+async function leaveOnline(){clearTimeout(retryT);clearTimeout(connT);unsub.forEach(f=>{try{f()}catch(e){}});unsub=[];try{RM&&await RM.leave()}catch(e){}try{PEER&&PEER.destroy()}catch(e){}PEER=null;
  RM=null;roomCode='';peerHere=false;peerName='';showOn();newGame(true)}
 function showOn(){$('onIdle').style.display=RM?'none':'';$('onLive').style.display=RM?'':'none';$('cBig').textContent=roomCode;if(RM)peersChanged()}
 $('bOn').onclick=()=>{showOn();$('sOn').classList.add('on')};
