@@ -1,0 +1,469 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<meta name="theme-color" content="#16213a">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-title" content="Congklak">
+<meta name="description" content="Permainan congklak tradisional Indonesia untuk dua pemain, di satu HP atau dua HP.">
+<title>Congklak Berdua</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js" async></script>
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;800&family=Nunito:wght@500;700;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: hangat, main di teras sore, jelas untuk dua orang yang bergantian
+   IDEA: papan dakon kayu jati berbentuk perahu dengan biji kerang
+   PICTURE: papan itu sendiri, tegak memenuhi layar HP
+   COLOUR and TYPE: malam nila batik, kayu jati, kerang krem; kunyit (P1) & toska (P2); Baloo 2 + Nunito
+   LAYOUT: judul kecil + giliran di atas, papan di tengah, tombol di bawah */
+:root{color-scheme:dark;--bg:#16213a;--bg2:#1f2d4d;--ink:#f6ecd9;--mut:#b9b2a4;--p1:#f2a516;--p2:#38c2b0;--wood:#6b3a1c;--wood2:#8a4f26;--wood3:#3e200d}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:radial-gradient(120% 80% at 50% 0%,var(--bg2),var(--bg) 70%);color:var(--ink);font:16px/1.5 Nunito,system-ui,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent;user-select:none}
+.app{max-width:520px;margin:0 auto;min-height:100dvh;display:flex;flex-direction:column;padding:10px 14px 16px;gap:10px}
+header{display:flex;align-items:center;justify-content:space-between;gap:8px}
+h1{font:800 26px/1.05 "Baloo 2",sans-serif;margin:0;letter-spacing:.2px}
+.icon{width:44px;height:44px;border-radius:12px;border:1px solid #ffffff22;background:#ffffff10;color:var(--ink);display:grid;place-items:center;cursor:pointer}
+.icon svg{width:22px;height:22px}
+.turn{display:flex;align-items:center;gap:10px;padding:10px 14px;border-radius:14px;background:#00000030;border:2px solid var(--c,#fff3);transition:border-color .3s}
+.turn .dot{width:14px;height:14px;border-radius:50%;background:var(--c);flex:none;box-shadow:0 0 12px var(--c)}
+.turn b{font:800 19px/1.1 "Baloo 2",sans-serif;color:var(--c)}
+.turn span{color:var(--mut);font-size:14px;display:block;min-height:1.5em}
+.stage{flex:1;display:grid;place-items:center}
+.board{--h:min(calc((100dvh - 330px)/8.4),19vw,74px);position:relative;width:calc(var(--h)*2 + 74px);padding:14px 16px;border-radius:calc(var(--h)*1.6) calc(var(--h)*1.6) calc(var(--h)*1.6) calc(var(--h)*1.6)/calc(var(--h)*2.4) calc(var(--h)*2.4) calc(var(--h)*2.4) calc(var(--h)*2.4);background:
+ repeating-linear-gradient(92deg,#ffffff07 0 3px,transparent 3px 11px),
+ linear-gradient(90deg,var(--wood3),var(--wood) 18%,var(--wood2) 50%,var(--wood) 82%,var(--wood3));
+ box-shadow:0 26px 40px -14px #000a,inset 0 2px 0 #ffffff30,inset 0 -4px 10px #0007;display:flex;flex-direction:column;align-items:center;gap:8px}
+.board::before,.board::after{content:"";position:absolute;left:50%;width:34px;height:20px;transform:translateX(-50%);background:linear-gradient(var(--wood2),var(--wood3));border-radius:50% 50% 8px 8px}
+.board::before{top:-12px}.board::after{bottom:-12px;transform:translateX(-50%) scaleY(-1)}
+.rows{display:grid;grid-template-columns:repeat(2,var(--h));column-gap:22px;row-gap:calc(var(--h)*.12)}
+.pit{position:relative;width:var(--h);height:var(--h);border-radius:50%;border:none;padding:0;cursor:default;
+ background:radial-gradient(circle at 50% 38%,#1c0d04 0,#2c1608 55%,#4a2610 100%);box-shadow:inset 0 6px 10px #000c,0 1px 0 #ffffff26,0 0 0 3px var(--ring,transparent);transition:box-shadow .2s,transform .15s}
+.pit.p1{--rc:var(--p1)}.pit.p2{--rc:var(--p2)}
+.pit.can{cursor:pointer;--ring:color-mix(in srgb,var(--rc) 70%,transparent)}
+.pit.can:active{transform:scale(.94)}
+.pit:focus-visible{outline:3px solid #fff;outline-offset:3px}
+.pit.hit{--ring:#fff;transform:scale(1.06)}
+.pit.cap{animation:cap .6s}
+@keyframes cap{50%{box-shadow:inset 0 6px 10px #000c,0 0 0 6px #ff5a4e}}
+.store{position:relative;width:calc(var(--h)*2 + 22px);height:calc(var(--h)*1.45);border-radius:999px;background:radial-gradient(ellipse at 50% 38%,#1c0d04,#2c1608 60%,#4a2610);box-shadow:inset 0 8px 14px #000c,0 1px 0 #ffffff26,0 0 0 3px var(--ring,transparent);transition:box-shadow .2s}
+.store.p1{--ring:color-mix(in srgb,var(--p1) 45%,transparent)}.store.p2{--ring:color-mix(in srgb,var(--p2) 45%,transparent)}
+.store.hit{--ring:#fff}
+.seeds{position:absolute;inset:0;pointer-events:none}
+.seed{position:absolute;width:var(--s);height:calc(var(--s)*.72);margin:calc(var(--s)*-.36) 0 0 calc(var(--s)*-.5);border-radius:50%;
+ background:radial-gradient(ellipse at 40% 30%,#fffaf0,#e9dcc1 55%,#b9a27a);box-shadow:0 2px 2px #0008;transform:rotate(var(--r))}
+.seed::after{content:"";position:absolute;left:18%;right:18%;top:46%;height:12%;background:#7a6040;border-radius:9px}
+.num{position:absolute;right:-4px;bottom:-4px;min-width:24px;height:24px;padding:0 6px;border-radius:12px;background:#fff1d6;color:#3a1f0b;font:800 14px/24px Nunito,sans-serif;text-align:center;box-shadow:0 2px 4px #0007}
+.num.z{opacity:.35}
+.store .num{right:50%;bottom:50%;transform:translate(50%,50%);min-width:44px;height:36px;font-size:22px;line-height:36px;border-radius:18px;background:#fff1d6e6}
+.store .tag{position:absolute;left:50%;transform:translateX(-50%);font:800 12px/1 Nunito;color:var(--c);white-space:nowrap;background:#16213acc;padding:3px 8px;border-radius:8px}
+.store.top .tag{top:-9px}.store.bot .tag{bottom:-9px}
+.labels{display:grid;grid-template-columns:1fr 1fr;gap:10px;width:100%;max-width:340px;margin:0 auto;font-size:13px;color:var(--mut);text-align:center}
+.labels i{font-style:normal;font-weight:800}
+.bar{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.btn{height:46px;border-radius:12px;border:1px solid #ffffff22;background:#ffffff12;color:var(--ink);font:800 15px Nunito,sans-serif;cursor:pointer}
+.btn:disabled{opacity:.4;cursor:default}
+.btn.main{background:var(--p1);color:#2a1606;border:none}
+.btn:focus-visible,.icon:focus-visible{outline:3px solid #fff;outline-offset:2px}
+.sheet{position:fixed;inset:0;background:#0009;display:none;align-items:flex-start;justify-content:center;z-index:5;padding:10px}
+.sheet.on{display:flex}
+.card{width:100%;max-width:520px;max-height:88dvh;overflow:auto;background:#1b2744;border-radius:20px;padding:20px 18px 22px;border:1px solid #ffffff22}
+.card h2{font:800 24px/1.1 "Baloo 2",sans-serif;margin:0 0 12px}
+.card h3{font:800 17px/1.2 "Baloo 2",sans-serif;margin:18px 0 6px}
+.f{display:grid;gap:6px;margin-bottom:12px}
+.f label{font-size:14px;color:var(--mut);font-weight:700}
+.f input{height:46px;border-radius:10px;border:1px solid #ffffff2a;background:#0d1528;color:var(--ink);font:700 16px Nunito;padding:0 12px}
+.seg{display:flex;gap:6px;flex-wrap:wrap}
+.seg button{flex:1;min-width:70px;height:44px;border-radius:10px;border:1px solid #ffffff2a;background:#0d1528;color:var(--ink);font:800 15px Nunito;cursor:pointer}
+.seg button[aria-pressed=true]{background:var(--p2);color:#062420;border-color:transparent}
+.card ol{padding-left:20px;margin:6px 0;color:#e7dfcf}.card li{margin:5px 0}
+.win{text-align:center}
+.win .big{font:800 40px/1.05 "Baloo 2",sans-serif;margin:6px 0 4px}
+.win .sc{display:flex;justify-content:center;gap:22px;font:800 20px Nunito;margin:10px 0 18px}
+.hand{position:absolute;left:0;top:0;width:calc(var(--h)*1.3);height:calc(var(--h)*1.3);margin:calc(var(--h)*-1.12) 0 0 calc(var(--h)*-.62);pointer-events:none;z-index:3;opacity:0;transition:transform var(--t,.3s) cubic-bezier(.45,.05,.3,1),opacity .25s;filter:drop-shadow(0 12px 8px #0009)}
+.hand.on{opacity:1}
+.hand svg{width:100%;height:100%;transform-origin:50% 85%;display:block}
+.hand.drop svg{animation:dip .22s ease-out}
+.hand.grab svg{animation:grab .42s ease-in-out}
+@keyframes dip{50%{transform:translateY(10%) scale(.95)}}
+@keyframes grab{45%{transform:translateY(18%) scale(.86)}}
+.held{position:absolute;right:2%;top:0;min-width:26px;height:26px;padding:0 6px;border-radius:13px;background:var(--hc,var(--p1));color:#1d1206;font:800 14px/26px Nunito,sans-serif;text-align:center;box-shadow:0 2px 5px #0008}
+.seed.new{animation:fall .28s ease-out}
+@keyframes fall{from{transform:translateY(-140%) scale(1.5) rotate(var(--r));opacity:0}}
+.hint{font-size:12px;color:var(--mut);text-align:center;min-height:1.4em;margin-top:-4px}
+html,body{overscroll-behavior:none;touch-action:manipulation}
+body.focus .app{position:fixed;top:0;left:0;right:0;min-height:0;max-width:none;z-index:4;background:radial-gradient(120% 80% at 50% 0%,var(--bg2),var(--bg) 70%);padding:max(8px,env(safe-area-inset-top)) 12px max(10px,env(safe-area-inset-bottom));gap:8px}
+body.focus header,body.focus .turn,body.focus .labels,body.focus .hint,body.focus .bar{display:none}
+body.focus .stage{width:100%;height:100%}
+body.focus .stage{place-items:center;overflow:hidden}
+.store.now{animation:now 1.6s ease-in-out infinite}
+@keyframes now{50%{box-shadow:inset 0 8px 14px #000c,0 0 0 4px var(--c),0 0 22px var(--c)}}
+.toast{position:fixed;left:50%;top:14px;transform:translateX(-50%);background:#000b;color:#fff;padding:9px 14px;border-radius:12px;font-size:14px;font-weight:700;z-index:9;opacity:0;transition:opacity .4s;pointer-events:none;white-space:nowrap}
+.toast.on{opacity:1}
+.onl{color:var(--p2);font-size:13px;font-weight:800}.onl:empty{display:none}
+.code{font:800 48px/1.1 "Baloo 2",sans-serif;letter-spacing:8px;color:var(--p1);margin:4px 0 8px}
+:fullscreen{background:var(--bg)}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<div class="app">
+ <header>
+  <h1>Congklak</h1>
+  <div style="display:flex;gap:8px">
+   <button class="icon" id="bOn" aria-label="Main di dua HP"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="7" height="13" rx="1.6"/><rect x="14" y="7" width="7" height="13" rx="1.6"/><path d="M10 9.5h4M10 12.5h4"/></svg></button>
+   <button class="icon" id="bFull" aria-label="Papan saja"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path id="fIco" d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
+   <button class="icon" id="bRules" aria-label="Aturan main"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="9.5"/><path d="M9.6 9.3a2.5 2.5 0 1 1 3.4 2.3c-.7.3-1 .9-1 1.6v.4M12 17.2v.1"/></svg></button>
+   <button class="icon" id="bSet" aria-label="Pengaturan"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2.2"/><circle cx="10" cy="17" r="2.2"/></svg></button>
+  </div>
+ </header>
+ <div class="turn" id="turn"><div class="dot"></div><div><b id="tName">Giliran</b><span id="msg">Pilih lubang di kolom kamu</span><span id="onl" class="onl"></span></div></div>
+ <div class="labels"><div><i id="l1" style="color:var(--p1)">Pemain 1</i><br>kolom kiri ↑</div><div><i id="l2" style="color:var(--p2)">Pemain 2</i><br>kolom kanan ↓</div></div>
+ <div class="stage"><div class="board" id="board"></div></div>
+ <div class="hint" id="hint"></div>
+ <div class="bar">
+  <button class="btn" id="bUndo">↶ Batal</button>
+  <button class="btn" id="bSpeed">Normal</button>
+  <button class="btn main" id="bNew">Main baru</button>
+ </div>
+</div>
+
+<div class="toast" id="toast">Ketuk 2× di luar papan untuk keluar</div>
+<div class="sheet" id="sOn"><div class="card">
+ <h2>Main di dua HP</h2>
+ <p style="margin:0 0 12px;color:#e7dfcf">Satu HP membuat ruang, lalu HP teman bergabung dengan kode yang sama. Kedua HP perlu internet dan tetap membuka halaman ini selama bermain.</p>
+ <div id="onIdle">
+  <button class="btn main" style="width:100%" id="bHost">Buat ruang (saya Pemain 1)</button>
+  <div class="f" style="margin-top:16px"><label for="jCode">Punya kode dari teman?</label><input id="jCode" maxlength="4" autocapitalize="characters" autocomplete="off" placeholder="Contoh: K7QM" style="text-transform:uppercase;letter-spacing:4px"></div>
+  <button class="btn" style="width:100%" id="bJoin">Gabung (saya Pemain 2)</button>
+ </div>
+ <div id="onLive" style="display:none;text-align:center">
+  <div style="color:var(--mut);font-weight:800">Kode ruang</div>
+  <div class="code" id="cBig"></div>
+  <div id="onState" style="color:#e7dfcf;margin-bottom:14px"></div>
+  <button class="btn" style="width:100%" id="bLeave">Keluar dari mode online</button>
+ </div>
+ <div id="onErr" style="color:#ff9a8f;font-weight:700;margin-top:10px;min-height:1.4em"></div>
+ <button class="btn" style="width:100%;margin-top:6px" id="bOnClose">Tutup</button>
+</div></div>
+<div class="sheet" id="sSet"><div class="card">
+ <h2>Pengaturan</h2>
+ <div class="f"><label for="n1">Nama pemain 1 (kunyit)</label><input id="n1" maxlength="14"></div>
+ <div class="f"><label for="n2">Nama pemain 2 (toska)</label><input id="n2" maxlength="14"></div>
+ <div class="f"><label>Biji per lubang (berlaku saat main baru)</label><div class="seg" id="segSeed"></div></div>
+ <div class="f"><label>Yang jalan duluan</label><div class="seg" id="segFirst"></div></div>
+ <button class="btn main" style="width:100%;margin-top:8px" id="bSetOk">Simpan &amp; main baru</button>
+ <button class="btn" style="width:100%;margin-top:8px" id="bSetClose">Tutup</button>
+</div></div>
+
+<div class="sheet" id="sRules"><div class="card">
+ <h2>Aturan main</h2>
+ <p style="margin:0;color:#e7dfcf">Papan punya 14 lubang kecil dan 2 lumbung. Pemain 1 memiliki kolom kiri dan lumbung atas. Pemain 2 memiliki kolom kanan dan lumbung bawah. Biji berjalan searah jarum jam.</p>
+ <ol>
+  <li>Ketuk salah satu lubang di kolommu yang berisi biji. Semua bijinya diambil dan ditabur satu per satu ke lubang berikutnya. Lumbung sendiri ikut diisi, lumbung lawan dilewati.</li>
+  <li>Kalau biji terakhir jatuh di <b>lubang berisi</b>, semua isinya diambil dan ditabur lagi.</li>
+  <li>Kalau biji terakhir jatuh di <b>lumbung sendiri</b>, kamu jalan lagi.</li>
+  <li>Kalau biji terakhir jatuh di <b>lubang kosong milikmu</b>, kamu <b>nembak</b>: biji itu dan semua biji di lubang lawan yang sejajar masuk ke lumbungmu. Giliran selesai.</li>
+  <li>Kalau biji terakhir jatuh di <b>lubang kosong milik lawan</b>, giliran langsung selesai.</li>
+  <li>Kalau pemain yang dapat giliran tidak punya biji lagi, permainan selesai. Sisa biji lawan masuk ke lumbung lawan. Lumbung paling banyak menang.</li>
+ </ol>
+ <h3>Tips</h3>
+ <p style="margin:0;color:#e7dfcf">Tombol Batal mengembalikan giliran terakhir. Tombol kecepatan mengatur animasi tabur.</p>
+ <button class="btn main" style="width:100%;margin-top:16px" id="bRulesOk">Mengerti</button>
+</div></div>
+
+<div class="sheet" id="sWin"><div class="card win">
+ <div style="color:var(--mut);font-weight:800">Permainan selesai</div>
+ <div class="big" id="wTitle"></div>
+ <div class="sc" id="wScore"></div>
+ <button class="btn main" style="width:100%" id="bAgain">Main lagi</button>
+ <button class="btn" style="width:100%;margin-top:8px" id="bWinClose">Lihat papan</button>
+</div></div>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const store=(k,v)=>{try{if(v===undefined)return localStorage.getItem(k);localStorage.setItem(k,v)}catch(e){return null}};
+// index 0-6: lubang P1 (kolom kiri, bawah→atas), 7: lumbung P1 (atas), 8-14: lubang P2 (kolom kanan, atas→bawah), 15: lumbung P2 (bawah)
+const STORE=[7,15];
+let cfg={seeds:+(store('ck_seeds')||7),first:+(store('ck_first')||0),names:[store('ck_n1')||'Pemain 1',store('ck_n2')||'Pemain 2']};
+const SPEEDS=[['Lambat',460],['Normal',300],['Cepat',170],['Kilat',0]];
+let sp=+(store('ck_speed')??1);if(!(sp>=0&&sp<4))sp=1;
+let b,cur,busy=false,hist=[],over=false;
+const owner=i=>i<7?0:i>7&&i<15?1:-1;
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+// bangun papan
+const board=$('board');
+const rowsHtml=Array.from({length:7},(_,r)=>`<button class="pit p1" data-i="${6-r}"><div class="seeds"></div><div class="num"></div></button><button class="pit p2" data-i="${8+r}"><div class="seeds"></div><div class="num"></div></button>`).join('');
+board.innerHTML=`<div class="store top p1" data-i="7" style="--c:var(--p1)"><div class="seeds"></div><div class="num"></div><div class="tag" id="t7"></div></div>
+<div class="rows">${rowsHtml}</div>
+<div class="store bot p2" data-i="15" style="--c:var(--p2)"><div class="seeds"></div><div class="num"></div><div class="tag" id="t15"></div></div>`;
+const cells=[];board.querySelectorAll('[data-i]').forEach(el=>cells[+el.dataset.i]=el);
+board.insertAdjacentHTML('beforeend',`<div class="hand" id="hand" aria-hidden="true"><svg viewBox="0 0 100 100">
+<defs><linearGradient id="sk" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f4c79c"/><stop offset=".6" stop-color="#d99a68"/><stop offset="1" stop-color="#b9764a"/></linearGradient></defs>
+<g fill="url(#sk)" stroke="#7a4a2c" stroke-width="2" stroke-linejoin="round">
+<path d="M25 52C22 30 29 6 49 5c19 0 26 18 24 47z"/>
+<path d="M70 44c11 2 17 12 13 22-3 5-9 2-11-5z"/>
+<rect x="25" y="40" width="12" height="38" rx="6"/><rect x="36.5" y="42" width="12" height="46" rx="6"/>
+<rect x="48" y="42" width="12" height="44" rx="6"/><rect x="59.5" y="40" width="11" height="35" rx="5.5"/>
+</g><path d="M30 18c6-6 18-8 28-4" stroke="#fff6" stroke-width="3" fill="none" stroke-linecap="round"/>
+</svg><div class="held" id="held"></div></div>`);
+const H=$('hand'),HELD=$('held');
+const shown=Array(16).fill(-1);let newAt=-1,rush=false;
+
+// posisi biji acak tapi tetap per lubang
+function rnd(seed){let x=Math.sin(seed*9301+49297)*233280;return x-Math.floor(x)}
+function seedsHtml(i,n,isStore,fresh){
+ const max=isStore?40:14,m=Math.min(n,max);let h='';
+ for(let k=0;k<m;k++){
+  const nw=fresh&&k===m-1?' new':'';
+  const a=rnd(i*97+k)*Math.PI*2,rr=Math.sqrt(rnd(i*31+k*7+3))*(isStore?1:.9);
+  const x=50+Math.cos(a)*rr*(isStore?40:28),y=50+Math.sin(a)*rr*(isStore?30:28);
+  h+=`<i class="seed${nw}" style="left:${x.toFixed(1)}%;top:${y.toFixed(1)}%;--r:${Math.round(rnd(i+k*13)*180)}deg;--s:calc(var(--h)*${isStore?.2:.24})"></i>`;
+ }
+ return h;
+}
+function render(hit){
+ for(let i=0;i<16;i++){
+  const el=cells[i],n=b[i],isS=i===7||i===15;
+  if(shown[i]!==n){el.querySelector('.seeds').innerHTML=seedsHtml(i,n,isS,i===newAt&&n===shown[i]+1);const nm=el.querySelector('.num');nm.textContent=n;nm.classList.toggle('z',n===0);shown[i]=n}
+  el.classList.toggle('hit',i===hit);
+  if(!isS){const can=!busy&&!over&&owner(i)===cur&&n>0&&(!RM||cur===mySeat);el.classList.toggle('can',can);el.setAttribute("aria-disabled",!can);el.setAttribute('aria-label',`${N(owner(i))}, lubang ${owner(i)?i-7:i+1}, ${n} biji`)}
+ }
+ cells[7].classList.toggle('now',!over&&cur===0);cells[15].classList.toggle('now',!over&&cur===1);
+ $('t7').textContent='Lumbung '+N(0);$('t15').textContent='Lumbung '+N(1);
+ $('l1').textContent=N(0);$('l2').textContent=N(1);
+ const c=cur?'var(--p2)':'var(--p1)';$('turn').style.setProperty('--c',over?'#fff6':c);
+ $('tName').textContent=over?'Selesai':(RM&&cur===mySeat?'Giliranmu, ':'Giliran ')+N(cur);
+ $('onl').textContent=RM?`Online · kode ${roomCode} · ${peerHere?'teman terhubung':'menunggu teman…'}`:'';
+ $('bUndo').disabled=busy||!hist.length||!!RM;$('bSpeed').textContent=SPEEDS[sp][0];
+ $('hint').textContent=busy&&!rush&&SPEEDS[sp][1]?'Ketuk papan untuk mempercepat':'';
+ newAt=-1;
+}
+function handTo(i,t){const el=cells[i];H.style.setProperty('--t',Math.round(t)+'ms');
+ H.style.transform=`translate(${el.offsetLeft+el.offsetWidth/2}px,${el.offsetTop+el.offsetHeight/2}px)`}
+function pulse(c){H.classList.remove('grab','drop');void H.offsetWidth;H.classList.add(c)}
+function setHeld(n){HELD.textContent=n;HELD.style.display=n?'':'none'}
+const say=t=>$('msg').textContent=t;
+const wait=ms=>new Promise(r=>setTimeout(r,ms));
+const sideSum=p=>b.slice(p?8:0,p?15:7).reduce((a,x)=>a+x,0);
+
+function newGame(silent){
+ b=Array(16).fill(cfg.seeds);b[7]=b[15]=0;cur=cfg.first;hist=[];over=false;busy=false;
+ $('sWin').classList.remove('on');say('Pilih lubang di kolom kamu');render();
+ if(RM&&!silent)pub(-1,null,snap());
+}
+
+async function move(start,remote){
+ if(busy||over||owner(start)!==cur||!b[start])return;
+ if(!remote&&RM&&cur!==mySeat){say('Tunggu giliran temanmu');return}
+ const pre=snap();if(!remote&&RM)pub(start,pre,null);
+ busy=true;hist.push({b:b.slice(),cur});if(hist.length>60)hist.shift();
+ const p=cur,own=STORE[p],opp=STORE[1-p];
+ rush=false;const D=()=>rush?0:SPEEDS[sp][1];
+ const go=async(i,k=1)=>{if(!D()){H.classList.remove('on');return}
+  if(!H.classList.contains('on')){handTo(i,0);void H.offsetWidth;H.classList.add('on');await wait(D()*.6)}
+  else{handTo(i,D()*.8*k);await wait(D()*.8*k)}};
+ const grab=async(i,n)=>{await go(i);setHeld(n);if(D()){pulse('grab');render(i);await wait(D()*1.2)}};
+ H.style.setProperty('--hc',p?'var(--p2)':'var(--p1)');
+ let hand=b[start],pos=start,laps=0,next=1-p;b[start]=0;say('Mengambil biji…');
+ await grab(start,hand);
+ say('Menabur…');
+ while(true){
+  while(hand>0){pos=(pos+1)%16;if(pos===opp)continue;
+   await go(pos);b[pos]++;hand--;setHeld(hand);newAt=pos;
+   if(D()){pulse('drop');render(pos);await wait(D()*.35)}}
+  if(pos===own){say('Masuk lumbung, jalan lagi!');next=p;break}
+  if(b[pos]>1){
+   if(++laps>400){say('Putaran terlalu panjang, giliran selesai');break}
+   hand=b[pos];b[pos]=0;say(`Ambil ${hand} biji, tabur lagi…`);await grab(pos,hand);continue;
+  }
+  if(owner(pos)===p){
+   const o=14-pos;
+   if(b[o]>0){const got=b[o]+1;say(`Nembak! Ambil biji lawan…`);
+    [cells[o],cells[pos]].forEach(el=>{el.classList.remove('cap');void el.offsetWidth;el.classList.add('cap')});
+    if(D())await wait(D());
+    b[o]=0;await grab(o,got-1);b[pos]=0;await grab(pos,got);
+    await go(own,1.6);b[own]+=got;setHeld(0);newAt=own;if(D())pulse('drop');
+    say(`Nembak! ${got} biji masuk lumbung`);}
+   else say('Berhenti di lubang kosong sendiri');
+  } else say('Berhenti di lubang kosong lawan');
+  break;
+ }
+ render();if(D())await wait(D());
+ H.classList.remove('on');setHeld(0);
+ cur=next;busy=false;rush=false;render();
+ if(!sideSum(cur))finish();
+ if(!remote&&RM)pub(start,pre,snap(),true);
+ pump();
+}
+
+function finish(){
+ for(const p of [0,1])for(let i=p?8:0;i<(p?15:7);i++){b[STORE[p]]+=b[i];b[i]=0}
+ over=true;render();
+ const a=b[7],c=b[15];
+ $('wTitle').innerHTML=a===c?'Seri!':`${esc(N(a>c?0:1))} menang!`;
+ $('wTitle').style.color=a===c?'var(--ink)':a>c?'var(--p1)':'var(--p2)';
+ $('wScore').innerHTML=`<span style="color:var(--p1)">${esc(N(0))}: ${a}</span><span style="color:var(--p2)">${esc(N(1))}: ${c}</span>`;
+ say(a===c?'Hasilnya seri':`${N(a>c?0:1)} unggul ${Math.abs(a-c)} biji`);
+ setTimeout(()=>$('sWin').classList.add('on'),400);
+}
+
+board.addEventListener('click',e=>{if(busy){if(!rush){rush=true;render()}return}const el=e.target.closest('.pit');if(!el)return;if(RM&&!over&&cur!==mySeat){say('Tunggu giliran temanmu');return}move(+el.dataset.i)});
+$('bUndo').onclick=()=>{if(busy||!hist.length)return;const h=hist.pop();b=h.b;cur=h.cur;over=false;$('sWin').classList.remove('on');say('Giliran dibatalkan');render()};
+$('bSpeed').onclick=()=>{sp=(sp+1)%4;store('ck_speed',sp);render()};
+$('bNew').onclick=()=>{if(!busy)newGame()};
+$('bAgain').onclick=newGame;
+$('bWinClose').onclick=()=>$('sWin').classList.remove('on');
+
+// pengaturan
+let tmp={};
+function seg(id,opts,key){$(id).innerHTML=opts.map(([v,t])=>`<button data-v="${v}" aria-pressed="${tmp[key]===v}">${t}</button>`).join('');
+ $(id).onclick=e=>{const x=e.target.closest('button');if(!x)return;tmp[key]=+x.dataset.v;seg(id,opts,key)}}
+function openSet(){tmp={seeds:cfg.seeds,first:cfg.first};$('n1').value=cfg.names[0];$('n2').value=cfg.names[1];
+ seg('segSeed',[[4,'4'],[5,'5'],[6,'6'],[7,'7 (asli)']],'seeds');
+ seg('segFirst',[[0,'Pemain 1'],[1,'Pemain 2']],'first');$('sSet').classList.add('on')}
+$('bSet').onclick=openSet;
+$('bSetClose').onclick=()=>$('sSet').classList.remove('on');
+$('bSetOk').onclick=()=>{
+ cfg.names=[$('n1').value.trim()||'Pemain 1',$('n2').value.trim()||'Pemain 2'];cfg.seeds=tmp.seeds;cfg.first=tmp.first;
+ store('ck_n1',cfg.names[0]);store('ck_n2',cfg.names[1]);store('ck_seeds',cfg.seeds);store('ck_first',cfg.first);
+ $('sSet').classList.remove('on');newGame()};
+// layar penuh: coba Fullscreen API, kalau ditolak pakai mode fokus yang menutupi seluruh tampilan
+const root=document.documentElement;
+const fsEl=()=>document.fullscreenElement||document.webkitFullscreenElement;
+function setFocus(on){document.body.classList.toggle('focus',on);$('bFull').setAttribute('aria-label',on?'Keluar layar penuh':'Layar penuh');
+ $('fIco').setAttribute('d',on?'M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5':'M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5');
+ requestAnimationFrame(()=>{fit();render()});
+ if(on){const t=$('toast');t.classList.add('on');clearTimeout(t._h);t._h=setTimeout(()=>t.classList.remove('on'),2800)}}
+// keluar mode papan saja: ketuk dua kali di luar papan
+let lastTap=0;
+document.querySelector('.app').addEventListener('click',e=>{
+ if(!document.body.classList.contains('focus')||e.target.closest('.board'))return;
+ const now=Date.now();if(now-lastTap<400){lastTap=0;$('bFull').click()}else lastTap=now});
+$('bFull').onclick=async()=>{
+ if(fsEl()){try{await (document.exitFullscreen||document.webkitExitFullscreen).call(document)}catch(e){}setFocus(false);return}
+ if(document.body.classList.contains('focus')){setFocus(false);return}
+ setFocus(true);
+ try{const req=root.requestFullscreen||root.webkitRequestFullscreen;if(req){const r=req.call(root,{navigationUI:'hide'});if(r&&r.catch)await r.catch(()=>{})}
+  try{await screen.orientation.lock('portrait')}catch(e){}}catch(e){}
+};
+['fullscreenchange','webkitfullscreenchange'].forEach(ev=>document.addEventListener(ev,()=>{if(!fsEl())setFocus(false)}));
+// ukuran lubang dihitung dari tinggi yang benar-benar terlihat (di dalam aplikasi, tinggi bingkai bisa lebih besar dari layar)
+function fit(){
+ const focus=document.body.classList.contains('focus');
+ let vh=Math.min(innerHeight,(window.visualViewport&&visualViewport.height)||innerHeight);
+ let framed=false;try{framed=window.self!==window.top}catch(e){framed=true}
+ if(framed&&screen.height)vh=Math.min(vh,screen.height-(focus?150:130));
+ const ui=focus?40:300, cap=focus?Math.min(innerWidth*.26,110):Math.min(innerWidth*.19,74);
+ const h=Math.max(30,Math.min(cap,(vh-ui-70)/10.75));
+ board.style.setProperty('--h',h.toFixed(1)+'px');
+ document.querySelector('.app').style.height=focus?Math.round(vh-10)+'px':'';
+ document.querySelectorAll('.card').forEach(c=>c.style.maxHeight=Math.round(vh-30)+'px');
+ if(H.classList.contains('on')&&!busy)H.classList.remove('on');
+}
+addEventListener('resize',fit);if(window.visualViewport)visualViewport.addEventListener('resize',fit);
+fit();
+$('bRules').onclick=()=>$('sRules').classList.add('on');
+$('bRulesOk').onclick=()=>$('sRules').classList.remove('on');
+document.querySelectorAll('.sheet').forEach(s=>s.addEventListener('click',e=>{if(e.target===s)s.classList.remove('on')}));
+
+// ===== mode online (dua HP) =====
+let RM=null,mySeat=0,roomCode='',seq=0,synced=false,peerHere=false,peerName='',unsub=[];
+function N(i){return RM&&i!==mySeat&&peerName?peerName:cfg.names[i]}
+function snap(){return {b:b.slice(),cur,over}}
+function okState(x){return x&&Array.isArray(x.b)&&x.b.length===16&&x.b.every(v=>Number.isInteger(v)&&v>=0&&v<1000)&&(x.cur===0||x.cur===1)}
+function pub(pit,pre,post,same){if(!RM)return;if(!same)seq++;
+ RM.presence({ck:1,seat:mySeat,nm:cfg.names[mySeat].slice(0,14),seq,pit,pre,post,sp:cfg.seeds}).catch(()=>{})}
+function bestPeer(){let best=null;for(const p of RM.peers()){if(p.sameTab)continue;const q=p.presence||{};if(q.ck!==1)continue;if(!best||(q.seq|0)>(best.seq|0))best=q}return best}
+let pumping=false;
+async function pump(){
+ if(!RM||busy||pumping)return;pumping=true;
+ try{
+  const q=bestPeer();
+  if(q&&typeof q.seq==='number'&&q.seq>seq){
+   if(q.pit>=0&&okState(q.pre)&&synced&&q.seq===seq+1){
+    seq=q.seq;b=q.pre.b.slice();cur=q.pre.cur;over=false;shown.fill(-1);render();
+    pumping=false;await move(q.pit,true);return;
+   }
+   const st=okState(q.post)?q.post:okState(q.pre)?q.pre:null;
+   if(st){seq=q.seq;b=st.b.slice();cur=st.cur;over=!!st.over;synced=true;$('sWin').classList.remove('on');render();
+    if(q.pit>=0&&!q.post&&okState(q.pre)){seq=q.seq;pumping=false;await move(q.pit,true);return}
+    if(over)finish();}
+  } else if(q&&!synced&&mySeat===0){synced=true}
+ } finally{pumping=false}
+}
+function peersChanged(){
+ const others=RM?RM.peers().filter(p=>!p.sameTab&&p.presence&&p.presence.ck===1):[];
+ peerHere=others.length>0;const o=others.find(p=>p.presence.seat!==mySeat);
+ peerName=o&&typeof o.presence.nm==='string'?o.presence.nm.slice(0,14):'';
+ $('onState').textContent=peerHere?`Terhubung dengan ${peerName||'teman'}. Kamu ${cfg.names[mySeat]} (${mySeat?'toska, kolom kanan':'kunyit, kolom kiri'}).`:'Menunggu teman bergabung dengan kode ini…';
+ render();pump();
+}
+// koneksi langsung HP ke HP (WebRTC lewat PeerJS)
+function makeLink(){
+ let mine=null,theirs=null,conn=null,cbs=[];
+ const fire=()=>cbs.forEach(f=>{try{f()}catch(e){}});
+ return {
+  set conn(c){conn=c},get conn(){return conn},
+  attach(c,onOpen){
+   c.on('open',()=>{if(conn&&conn!==c){try{conn.close()}catch(e){}}conn=c;if(mine)c.send(mine);fire();onOpen&&onOpen()});
+   c.on('data',d=>{if(!conn)conn=c;if(c!==conn||!d||typeof d!=='object'||d.ck!==1)return;theirs=d;fire()});
+   c.on('close',()=>{if(c===conn){conn=null;theirs=null;fire();linkLost()}});
+   c.on('error',()=>{});
+  },
+  presence(o){mine=o;if(conn&&conn.open){try{conn.send(o)}catch(e){}}return Promise.resolve()},
+  peers(){return theirs?[{sameTab:false,presence:theirs}]:[]},
+  onPeers(f){cbs.push(f);return()=>{cbs=cbs.filter(x=>x!==f)}},
+  leave(){try{conn&&conn.close()}catch(e){}conn=null;theirs=null;return Promise.resolve()}
+ };
+}
+let PEER=null,retryT=0;
+const roomId=c=>'congklak-nusantara-v1-'+c.toLowerCase();
+function linkLost(){if(!RM)return;$('onErr').textContent='Koneksi dengan teman terputus, mencoba lagi…';
+ if(mySeat===1){clearTimeout(retryT);retryT=setTimeout(connectHost,2500)}}
+function connectHost(){if(!RM||!PEER||PEER.destroyed)return;
+ if(PEER.disconnected){try{PEER.reconnect()}catch(e){}}
+ const c=PEER.connect(roomId(roomCode),{reliable:true});RM.attach(c,()=>$('onErr').textContent='')}
+async function goOnline(code,seat){
+ if(!window.Peer){$('onErr').textContent='Fitur online belum termuat. Pastikan HP tersambung internet, lalu muat ulang halaman.';return}
+ if(RM)await leaveOnline();
+ $('onErr').textContent='Menghubungkan…';
+ const link=makeLink();
+ let peer;try{peer=seat===0?new Peer(roomId(code)):new Peer()}catch(e){$('onErr').textContent='Gagal memulai koneksi.';return}
+ PEER=peer;
+ peer.on('error',e=>{
+  const t=e&&e.type;
+  if(t==='unavailable-id'){$('onErr').textContent='Kode ini sedang dipakai. Ketuk "Buat ruang" lagi untuk kode baru.';cleanup()}
+  else if(t==='peer-unavailable'){$('onErr').textContent=synced?'Teman belum terlihat, mencoba lagi…':'Ruang tidak ditemukan. Cek kodenya, dan pastikan HP pembuat ruang masih membuka halaman ini.';if(synced){clearTimeout(retryT);retryT=setTimeout(connectHost,3000)}else cleanup()}
+  else if(t==='network'||t==='server-error'||t==='socket-error'||t==='socket-closed'){$('onErr').textContent='Masalah jaringan, mencoba lagi…';setTimeout(()=>{try{if(PEER===peer&&peer.disconnected)peer.reconnect()}catch(x){}},3000)}
+  else $('onErr').textContent='Koneksi gagal ('+String(t||'tidak diketahui').replace(/[^a-z-]/g,'')+').';
+ });
+ peer.on('disconnected',()=>{setTimeout(()=>{try{if(PEER===peer&&!peer.destroyed)peer.reconnect()}catch(e){}},2000)});
+ peer.on('open',()=>{
+  RM=link;roomCode=code;mySeat=seat;seq=0;synced=seat===0;$('onErr').textContent=seat===0?'':'Menghubungkan ke ruang…';
+  unsub.push(RM.onPeers(peersChanged));
+  if(seat===0){peer.on('connection',c=>RM.attach(c,()=>$('onErr').textContent=''));newGame()}
+  else{seq=-1;RM.presence({ck:1,seat,nm:cfg.names[seat].slice(0,14),seq:-1});connectHost()}
+  showOn();render();
+ });
+ function cleanup(){try{peer.destroy()}catch(e){}if(PEER===peer)PEER=null;if(RM===link){RM=null;roomCode='';showOn();render()}}
+}
+async function leaveOnline(){clearTimeout(retryT);unsub.forEach(f=>{try{f()}catch(e){}});unsub=[];try{RM&&await RM.leave()}catch(e){}try{PEER&&PEER.destroy()}catch(e){}PEER=null;
+ RM=null;roomCode='';peerHere=false;peerName='';showOn();newGame(true)}
+function showOn(){$('onIdle').style.display=RM?'none':'';$('onLive').style.display=RM?'':'none';$('cBig').textContent=roomCode;if(RM)peersChanged()}
+$('bOn').onclick=()=>{showOn();$('sOn').classList.add('on')};
+$('bOnClose').onclick=()=>$('sOn').classList.remove('on');
+$('bHost').onclick=()=>{const A='ABCDEFGHJKMNPQRSTUVWXYZ23456789';let c='';for(let k=0;k<4;k++)c+=A[Math.floor(Math.random()*A.length)];goOnline(c,0)};
+$('bJoin').onclick=()=>{const c=$('jCode').value.trim().toUpperCase().replace(/[^A-Z0-9]/g,'');if(c.length!==4){$('onErr').textContent='Kodenya 4 karakter.';return}goOnline(c,1)};
+$('bLeave').onclick=leaveOnline;
+
+newGame();
+}
+</script>
+</body>
+</html>
