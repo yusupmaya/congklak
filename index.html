@@ -63,7 +63,8 @@ h1{font:800 26px/1.05 "Baloo 2",sans-serif;margin:0;letter-spacing:.2px}
 .store.top .tag{top:-9px}.store.bot .tag{bottom:-9px}
 .labels{display:grid;grid-template-columns:1fr 1fr;gap:10px;width:100%;max-width:340px;margin:0 auto;font-size:13px;color:var(--mut);text-align:center}
 .labels i{font-style:normal;font-weight:800}
-.bar{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.bar{display:grid;grid-template-columns:1fr 1fr 46px 1.25fr;gap:8px}
+.btn.snd{display:grid;place-items:center;padding:0}.btn.snd svg{width:22px;height:22px}.btn.snd.off{opacity:.55}
 .btn{height:46px;border-radius:12px;border:1px solid #ffffff22;background:#ffffff12;color:var(--ink);font:800 15px Nunito,sans-serif;cursor:pointer}
 .btn:disabled{opacity:.4;cursor:default}
 .btn.main{background:var(--p1);color:#2a1606;border:none}
@@ -127,6 +128,7 @@ body.focus .stage{place-items:center;overflow:hidden}
  <div class="bar">
   <button class="btn" id="bUndo">↶ Batal</button>
   <button class="btn" id="bSpeed">Normal</button>
+  <button class="btn snd" id="bSnd" aria-label="Suara: nyala"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path id="sndW" d="M15.5 9a4 4 0 0 1 0 6M18.3 6.5a7.5 7.5 0 0 1 0 11"/></svg></button>
   <button class="btn main" id="bNew">Main baru</button>
  </div>
 </div>
@@ -262,8 +264,8 @@ function newGame(silent){
  // undian: giliran berkedip bergantian lalu berhenti di hasil acak
  const final=cur,steps=11+final;let k=0;busy=true;say('Mengundi siapa yang jalan duluan…');
  const tick=()=>{if(id!==drawId)return;
-  if(k<steps){cur=k%2;render();k++;setTimeout(tick,55+k*k*1.6);return}
-  cur=final;busy=false;say(`Hasil undian: ${N(final)} jalan duluan!`);render();
+  if(k<steps){cur=k%2;SND.tick();render();k++;setTimeout(tick,55+k*k*1.6);return}
+  cur=final;busy=false;SND.extra();say(`Hasil undian: ${N(final)} jalan duluan!`);render();
   if(RM)pub(-1,null,snap())};
  tick();
 }
@@ -278,7 +280,7 @@ async function move(start,remote){
  const go=async(i,k=1)=>{if(!D()){H.classList.remove('on');return}
   if(!H.classList.contains('on')){handTo(i,0);void H.offsetWidth;H.classList.add('on');await wait(D()*.6)}
   else{handTo(i,D()*.8*k);await wait(D()*.8*k)}};
- const grab=async(i,n)=>{await go(i);setHeld(n);if(D()){pulse('grab');render(i);await wait(D()*1.2)}};
+ const grab=async(i,n)=>{await go(i);setHeld(n);if(D()){pulse('grab');SND.grab(n);render(i);await wait(D()*1.2)}};
  H.style.setProperty('--hc',p?'var(--p2)':'var(--p1)');
  let hand=b[start],pos=start,laps=0,next=1-p;b[start]=0;say('Mengambil biji…');
  await grab(start,hand);
@@ -286,8 +288,8 @@ async function move(start,remote){
  while(true){
   while(hand>0){pos=(pos+1)%16;if(pos===opp)continue;
    await go(pos);b[pos]++;hand--;setHeld(hand);newAt=pos;
-   if(D()){pulse('drop');render(pos);await wait(D()*.35)}}
-  if(pos===own){say('Masuk lumbung, jalan lagi!');next=p;break}
+   if(D()){pulse('drop');SND.drop(pos===own);render(pos);await wait(D()*.35)}}
+  if(pos===own){say('Masuk lumbung, jalan lagi!');if(D())SND.extra();next=p;break}
   if(b[pos]>1){
    if(++laps>400){say('Putaran terlalu panjang, giliran selesai');break}
    hand=b[pos];b[pos]=0;say(`Ambil ${hand} biji, tabur lagi…`);await grab(pos,hand);continue;
@@ -296,9 +298,9 @@ async function move(start,remote){
    const o=14-pos;
    if(b[o]>0){const got=b[o]+1;say(`Nembak! Ambil biji lawan…`);
     [cells[o],cells[pos]].forEach(el=>{el.classList.remove('cap');void el.offsetWidth;el.classList.add('cap')});
-    if(D())await wait(D());
+    SND.capture();if(D())await wait(D());
     b[o]=0;await grab(o,got-1);b[pos]=0;await grab(pos,got);
-    await go(own,1.6);b[own]+=got;setHeld(0);newAt=own;if(D())pulse('drop');
+    await go(own,1.6);b[own]+=got;setHeld(0);newAt=own;if(D()){pulse('drop');SND.drop(true)}
     say(`Nembak! ${got} biji masuk lumbung`);}
    else say('Berhenti di lubang kosong sendiri');
   } else say('Berhenti di lubang kosong lawan');
@@ -313,6 +315,7 @@ async function move(start,remote){
 }
 
 function finish(){
+ setTimeout(()=>SND.win(),350);
  for(const p of [0,1])for(let i=p?8:0;i<(p?15:7);i++){b[STORE[p]]+=b[i];b[i]=0}
  over=true;render();
  const a=b[7],c=b[15];
@@ -381,6 +384,46 @@ fit();
 $('bRules').onclick=()=>$('sRules').classList.add('on');
 $('bRulesOk').onclick=()=>$('sRules').classList.remove('on');
 document.querySelectorAll('.sheet').forEach(s=>s.addEventListener('click',e=>{if(e.target===s)s.classList.remove('on')}));
+
+// ===== suara congklak (dibuat dengan Web Audio, tanpa file) =====
+const SND=(()=>{
+ let ac=null,noise=null,master=null,on=store('ck_snd')!=='0';
+ function init(){if(ac)return;const C=window.AudioContext||window.webkitAudioContext;if(!C)return;
+  try{ac=new C();master=ac.createGain();master.gain.value=.9;master.connect(ac.destination);
+   const len=ac.sampleRate*.5;noise=ac.createBuffer(1,len,ac.sampleRate);const d=noise.getChannelData(0);for(let i=0;i<len;i++)d[i]=Math.random()*2-1;
+   const sb=ac.createBufferSource();sb.buffer=ac.createBuffer(1,1,22050);sb.connect(ac.destination);sb.start(0)}catch(e){ac=null}}
+ function unlock(){init();if(ac&&ac.state!=='running'){try{ac.resume()}catch(e){}}}
+ ['pointerdown','touchend','keydown'].forEach(ev=>document.addEventListener(ev,unlock,{passive:true}));
+ const ok=()=>on&&ac&&ac.state==='running';
+ const r=(a,b)=>a+Math.random()*(b-a);
+ // bunyi "tak": desis pendek (kerang) + nada kayu
+ function tok(t,f,vol,dec){
+  const g=ac.createGain();g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(vol,t+.002);g.gain.exponentialRampToValueAtTime(.0008,t+dec);
+  const o=ac.createOscillator();o.type='triangle';o.frequency.setValueAtTime(f*1.25,t);o.frequency.exponentialRampToValueAtTime(f,t+.03);
+  o.connect(g);g.connect(master);o.start(t);o.stop(t+dec+.02);
+  const n=ac.createBufferSource();n.buffer=noise;const bp=ac.createBiquadFilter();bp.type='bandpass';bp.frequency.value=r(2600,4200);bp.Q.value=1.4;
+  const ng=ac.createGain();ng.gain.setValueAtTime(vol*.9,t);ng.gain.exponentialRampToValueAtTime(.0008,t+.035);
+  n.connect(bp);bp.connect(ng);ng.connect(master);n.start(t,r(0,.4),.05)}
+ function note(t,f,vol,dur){const g=ac.createGain();g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(vol,t+.01);g.gain.exponentialRampToValueAtTime(.0008,t+dur);
+  const o=ac.createOscillator();o.type='sine';o.frequency.value=f;const o2=ac.createOscillator();o2.type='sine';o2.frequency.value=f*2.76;const g2=ac.createGain();g2.gain.value=.25;
+  o.connect(g);o2.connect(g2);g2.connect(g);g.connect(master);o.start(t);o2.start(t);o.stop(t+dur+.05);o2.stop(t+dur+.05)}
+ function rattle(n,spread,vol){const t=ac.currentTime;for(let k=0;k<n;k++)tok(t+r(0,spread),r(700,1300),vol*r(.5,1),r(.03,.06))}
+ return{
+  drop(store){if(!ok())return;const t=ac.currentTime;
+   if(store){tok(t,r(300,360),.5,.14);tok(t+.012,r(900,1200),.18,.04)}else{tok(t,r(560,760),.42,.08);if(Math.random()<.5)tok(t+r(.03,.06),r(900,1300),.12,.03)}},
+  grab(n){if(!ok())return;rattle(Math.min(3+Math.ceil(n/2),12),.18,.32)},
+  capture(){if(!ok())return;rattle(12,.3,.35);const t=ac.currentTime+.32;note(t,523,.22,.35);note(t+.11,784,.22,.5);try{navigator.vibrate&&navigator.vibrate(40)}catch(e){}},
+  extra(){if(!ok())return;const t=ac.currentTime;note(t,587,.18,.25);note(t+.09,880,.18,.35)},
+  tick(){if(!ok())return;tok(ac.currentTime,r(1200,1500),.16,.03)},
+  win(){if(!ok())return;const t=ac.currentTime;[523,587,659,784,880,1047].forEach((f,i)=>note(t+i*.12,f,.2,i===5?.9:.3))},
+  get on(){return on},
+  toggle(){on=!on;store('ck_snd',on?'1':'0');unlock();if(on)setTimeout(()=>SND.drop(false),30);return on}
+ };
+})();
+function sndBtn(){const b=$('bSnd');b.classList.toggle('off',!SND.on);b.setAttribute('aria-label','Suara: '+(SND.on?'nyala':'mati'));
+ $('sndW').setAttribute('d',SND.on?'M15.5 9a4 4 0 0 1 0 6M18.3 6.5a7.5 7.5 0 0 1 0 11':'M16 9.5l5 5M21 9.5l-5 5')}
+$('bSnd').onclick=()=>{SND.toggle();sndBtn()};
+sndBtn();
 
 // ===== mode online (dua HP) =====
 let RM=null,mySeat=0,roomCode='',seq=0,synced=false,peerHere=false,peerName='',unsub=[];
